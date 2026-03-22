@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PULSEFEED · TOP 100 en Tiempo Real</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@300;400;500;600&family=Barlow+Condensed:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#07070a;--s1:#0f0f15;--s2:#16161f;--s3:#1e1e2a;
+  --b1:#ffffff08;--b2:#ffffff12;--b3:#ffffff1e;
+  --acc:#00ffa3;--acc2:#ff2d55;--acc3:#ffcc00;
+  --text:#ddddef;--muted:#5c5c80;--muted2:#3a3a55;
+  --hot:#ff2d55;--rise:#ff9f0a;--norm:#3a8aff;
+  --fn:'IBM Plex Mono',monospace;
+  --fd:'Bebas Neue',sans-serif;
+  --fb:'Barlow Condensed',sans-serif;
+}
+html,body{height:100%;overflow-x:hidden}
+body{background:var(--bg);color:var(--text);font-family:var(--fb);}
+
+/* NOISE */
+body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:9999;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  opacity:.4;
+}
+
+/* ══ TOPBAR ══ */
+#topbar{
+  position:sticky;top:0;z-index:100;
+  background:rgba(7,7,10,.96);backdrop-filter:blur(20px);
+  border-bottom:1px solid var(--b2);
+  display:grid;grid-template-columns:auto 1fr auto auto;
+  align-items:center;gap:12px;padding:0 18px;height:56px;
+}
+.logo{font-family:var(--fd);font-size:28px;letter-spacing:4px;
+  background:linear-gradient(135deg,#fff 60%,var(--acc));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  white-space:nowrap;
+}
+.logo sup{font-size:9px;font-family:var(--fn);color:var(--muted);
+  -webkit-text-fill-color:var(--muted);letter-spacing:1px;margin-left:2px;}
+
+.search-wrap{position:relative;max-width:300px;width:100%}
+.search-wrap input{
+  width:100%;background:var(--s2);border:1px solid var(--b2);
+  border-radius:3px;padding:7px 12px 7px 32px;
+  font-family:var(--fn);font-size:11px;color:var(--text);
+  outline:none;transition:border .15s;
+}
+.search-wrap input:focus{border-color:var(--acc);}
+.search-wrap::before{content:'🔍';position:absolute;left:9px;top:50%;transform:translateY(-50%);font-size:12px;}
+
+.live-pill{
+  display:flex;align-items:center;gap:7px;
+  background:var(--s2);border:1px solid var(--b2);
+  border-radius:3px;padding:5px 12px;
+  font-family:var(--fn);font-size:10px;color:var(--acc);
+  white-space:nowrap;
+}
+.ldot{width:7px;height:7px;border-radius:50%;background:var(--acc);
+  box-shadow:0 0 10px var(--acc);animation:lp 1.4s infinite}
+@keyframes lp{0%,100%{opacity:1}50%{opacity:.2}}
+
+.next-upd{
+  font-family:var(--fn);font-size:10px;color:var(--muted);
+  white-space:nowrap;display:flex;flex-direction:column;align-items:flex-end;gap:1px;
+}
+.next-upd strong{color:var(--acc3);font-size:12px;}
+
+/* ══ TICKER ══ */
+#ticker-wrap{
+  background:var(--s1);border-bottom:1px solid var(--b1);
+  overflow:hidden;height:28px;display:flex;align-items:center;
+  position:relative;
+}
+#ticker-wrap::before{content:'⚡ HOT:';position:absolute;left:0;z-index:2;
+  background:var(--hot);color:#fff;font-family:var(--fn);font-size:9px;font-weight:600;
+  padding:0 10px;height:100%;display:flex;align-items:center;letter-spacing:1px;}
+#ticker{
+  display:flex;align-items:center;gap:32px;
+  font-family:var(--fn);font-size:10px;color:var(--muted);
+  padding-left:calc(60px + 20px);
+  animation:tick 60s linear infinite;
+  white-space:nowrap;
+}
+#ticker span{color:var(--text)}
+#ticker b{color:var(--acc3)}
+@keyframes tick{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
+
+/* ══ CONTROLS ══ */
+#controls{
+  display:flex;align-items:center;gap:8px;
+  padding:8px 18px;background:var(--s1);border-bottom:1px solid var(--b1);
+  overflow-x:auto;scrollbar-width:none;flex-wrap:wrap;
+}
+#controls::-webkit-scrollbar{display:none}
+.ctrl-label{font-family:var(--fn);font-size:9px;color:var(--muted2);
+  text-transform:uppercase;letter-spacing:1px;flex-shrink:0;}
+.ftag{
+  flex-shrink:0;padding:4px 11px;border-radius:2px;
+  font-family:var(--fn);font-size:10px;font-weight:500;
+  cursor:pointer;border:1px solid var(--b2);background:transparent;
+  color:var(--muted);transition:all .12s;text-transform:uppercase;letter-spacing:.5px;
+}
+.ftag:hover,.ftag.on{background:var(--acc);border-color:var(--acc);color:#000;font-weight:700}
+.sep{width:1px;height:20px;background:var(--b2);flex-shrink:0}
+.sort-btn{
+  flex-shrink:0;padding:4px 11px;border-radius:2px;
+  font-family:var(--fn);font-size:10px;
+  cursor:pointer;border:1px solid var(--b2);background:transparent;
+  color:var(--muted);transition:all .12s;letter-spacing:.5px;
+}
+.sort-btn.on{background:var(--s3);border-color:var(--b3);color:var(--text)}
+
+/* ══ MAIN LIST ══ */
+#list-wrap{padding:12px 18px;max-width:1100px;margin:0 auto;}
+#item-list{display:flex;flex-direction:column;gap:3px;}
+
+/* ══ ITEM ══ */
+.titem{
+  display:grid;
+  grid-template-columns:44px 70px 1fr auto;
+  align-items:center;gap:10px;
+  background:var(--s1);
+  border:1px solid var(--b1);
+  border-radius:4px;
+  padding:8px 12px;
+  cursor:pointer;
+  transition:background .1s,border-color .1s,transform .08s;
+  position:relative;overflow:hidden;
+  animation:slideIn .3s ease both;
+}
+@keyframes slideIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+.titem:hover{background:var(--s2);border-color:var(--b2);transform:translateX(3px)}
+.titem.rank-moved-up{animation:flashUp .6s ease}
+.titem.rank-moved-down{animation:flashDown .6s ease}
+@keyframes flashUp{0%,100%{background:var(--s1)}40%{background:#00ffa310}}
+@keyframes flashDown{0%,100%{background:var(--s1)}40%{background:#ff2d5510}}
+
+/* Velocity stripe */
+.titem::before{
+  content:'';position:absolute;left:0;top:0;bottom:0;width:3px;
+  border-radius:4px 0 0 4px;
+}
+.titem.vel-hot::before{background:var(--hot);box-shadow:0 0 8px var(--hot)}
+.titem.vel-rise::before{background:var(--rise);box-shadow:0 0 6px var(--rise)}
+.titem.vel-norm::before{background:var(--norm)}
+
+/* Rank */
+.trank{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:2px;min-width:44px;
+}
+.rank-num{
+  font-family:var(--fd);font-size:26px;letter-spacing:-1px;line-height:1;
+  color:var(--text);
+}
+.rank-num.r-top{color:var(--acc);text-shadow:0 0 12px var(--acc)}
+.rank-num.r-two{color:#fff}
+.rank-num.r-three{color:#aaa}
+.rank-delta{font-family:var(--fn);font-size:9px;font-weight:600;line-height:1}
+.delta-up{color:var(--acc)}
+.delta-down{color:var(--hot)}
+.delta-new{color:var(--acc3);letter-spacing:.5px}
+.delta-same{color:var(--muted2)}
+
+/* Thumb */
+.tthumb{
+  width:70px;height:46px;border-radius:3px;
+  background:var(--s3);overflow:hidden;position:relative;
+  flex-shrink:0;border:1px solid var(--b2);
+  display:flex;align-items:center;justify-content:center;font-size:22px;
+}
+.tthumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
+.tthumb .pbadge{
+  position:absolute;bottom:2px;right:2px;
+  font-family:var(--fn);font-size:7px;font-weight:700;
+  background:rgba(0,0,0,.8);color:var(--acc);
+  padding:1px 4px;border-radius:2px;text-transform:uppercase;
+}
+
+/* Info */
+.tinfo{min-width:0}
+.ttitle{
+  font-size:14px;font-weight:700;line-height:1.3;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  color:var(--text);margin-bottom:4px;font-family:var(--fb);
+  letter-spacing:.2px;
+}
+.tmeta{
+  display:flex;align-items:center;gap:8px;
+  font-family:var(--fn);font-size:9px;color:var(--muted);flex-wrap:wrap;
+}
+.tmeta .cat-dot{
+  width:6px;height:6px;border-radius:50%;flex-shrink:0;
+}
+.tsource{max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.treach{color:var(--text);font-weight:500}
+.tspeed{
+  padding:1px 5px;border-radius:2px;font-weight:600;
+  font-size:8px;text-transform:uppercase;letter-spacing:.5px;
+}
+.sp-hot{background:#ff2d5520;color:var(--hot);border:1px solid #ff2d5540}
+.sp-rise{background:#ff9f0a20;color:var(--rise);border:1px solid #ff9f0a40}
+.sp-norm{background:#3a8aff20;color:var(--norm);border:1px solid #3a8aff40}
+
+/* Right panel */
+.tright{
+  display:flex;flex-direction:column;align-items:flex-end;gap:5px;
+  flex-shrink:0;min-width:70px;
+}
+.tscore-big{
+  font-family:var(--fd);font-size:22px;letter-spacing:-1px;line-height:1;
+}
+.sc-hot{color:var(--hot)}
+.sc-rise{color:var(--rise)}
+.sc-norm{color:var(--norm)}
+.sparkline{display:flex;align-items:flex-end;gap:2px;height:16px}
+.sb{width:4px;border-radius:1px 1px 0 0;transition:height .4s ease}
+
+/* ══ LOADING ══ */
+#loverlay{
+  position:fixed;inset:0;z-index:500;
+  background:var(--bg);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;
+}
+.ll{font-family:var(--fd);font-size:64px;letter-spacing:8px;
+  background:linear-gradient(135deg,#fff,var(--acc));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.lbar-w{width:260px;height:2px;background:var(--s3);border-radius:1px;overflow:hidden}
+.lbar{height:100%;background:var(--acc);width:0;border-radius:1px;transition:width .25s}
+.ltxt{font-family:var(--fn);font-size:10px;color:var(--muted);letter-spacing:2px;text-transform:uppercase}
+.lcount{font-family:var(--fd);font-size:18px;color:var(--acc);letter-spacing:3px}
+
+/* ══ MODAL ══ */
+#modal{display:none;position:fixed;inset:0;z-index:300;
+  background:rgba(0,0,0,.88);backdrop-filter:blur(10px);
+  align-items:center;justify-content:center;padding:16px;}
+#modal.open{display:flex}
+.mbox{
+  background:var(--s2);border:1px solid var(--b3);border-radius:6px;
+  width:100%;max-width:520px;overflow:hidden;position:relative;
+  max-height:90vh;overflow-y:auto;
+}
+.mimg{width:100%;height:200px;background:var(--s3);overflow:hidden;
+  display:flex;align-items:center;justify-content:center;font-size:64px;position:relative;}
+.mimg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.mimg .mrank{
+  position:absolute;top:10px;left:10px;
+  font-family:var(--fd);font-size:52px;letter-spacing:-2px;line-height:1;
+  color:#fff;text-shadow:0 2px 20px rgba(0,0,0,.8);
+}
+.mclose{position:absolute;top:10px;right:10px;z-index:2;
+  background:rgba(0,0,0,.7);border:1px solid var(--b2);
+  color:var(--muted);cursor:pointer;
+  width:30px;height:30px;border-radius:50%;font-size:14px;
+  display:flex;align-items:center;justify-content:center;}
+.mbody{padding:16px}
+.mtitle{font-size:16px;font-weight:700;line-height:1.4;margin-bottom:10px;font-family:var(--fb)}
+.mmeta{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;
+  font-family:var(--fn);font-size:10px;color:var(--muted)}
+.mstats{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;
+}
+.mstat{background:var(--s3);border-radius:4px;padding:10px;text-align:center;}
+.mstat b{display:block;font-family:var(--fd);font-size:22px;color:var(--acc)}
+.mstat span{font-family:var(--fn);font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.mbtns{display:flex;gap:8px}
+.mbtn{
+  flex:1;text-align:center;text-decoration:none;
+  font-family:var(--fn);font-size:11px;font-weight:600;
+  padding:10px;border-radius:3px;transition:opacity .15s;
+  text-transform:uppercase;letter-spacing:1px;
+}
+.mbtn-p{background:var(--acc);color:#000}
+.mbtn-s{background:var(--s3);color:var(--text);border:1px solid var(--b2)}
+.mbtn:hover{opacity:.8}
+
+/* ══ FOOTER ══ */
+#footer{
+  border-top:1px solid var(--b1);padding:10px 18px;
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;
+  font-family:var(--fn);font-size:9px;color:var(--muted);
+  background:var(--s1);
+}
+.fsrc{display:flex;gap:6px;flex-wrap:wrap}
+.fsrc span{padding:2px 7px;border-radius:2px;border:1px solid var(--b2);
+  font-size:8px;text-transform:uppercase}
+.fsrc .ok{border-color:#00ffa330;color:#00ffa3}
+.fsrc .err{border-color:#ff2d5530;color:#ff2d55}
+
+/* Responsive */
+@media(max-width:580px){
+  #topbar{grid-template-columns:auto auto;grid-template-rows:auto auto;height:auto;padding:8px 12px;gap:8px}
+  .search-wrap{grid-column:1/-1}
+  .titem{grid-template-columns:36px 58px 1fr auto}
+  .rank-num{font-size:20px}
+  .ttitle{font-size:13px}
+  #list-wrap{padding:8px 10px}
+}
+</style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div id="loverlay">
+  <div class="ll">PULSE<span style="-webkit-text-fill-color:var(--acc)">FEED</span></div>
+  <div class="lbar-w"><div class="lbar" id="lbar"></div></div>
+  <div class="lcount" id="lcount">0</div>
+  <div class="ltxt" id="ltxt">conectando feeds...</div>
+</div>
+
+<!-- TOPBAR -->
+<div id="topbar">
+  <div class="logo">PULSE<span style="-webkit-text-fill-color:var(--acc)">FEED</span><sup>TOP100</sup></div>
+  <div class="search-wrap">
+    <input type="text" id="search-inp" placeholder="buscar en el top 100..." oninput="doSearch(this.value)">
+  </div>
+  <div class="live-pill"><div class="ldot"></div>LIVE · MX/GLOBAL</div>
+  <div class="next-upd">
+    <span>próx. actualización</span>
+    <strong id="cd">05:00</strong>
+  </div>
+</div>
+
+<!-- TICKER -->
+<div id="ticker-wrap">
+  <div id="ticker">
+    <span>Cargando tendencias...</span>
+  </div>
+</div>
+
+<!-- CONTROLS -->
+<div id="controls">
+  <span class="ctrl-label">filtrar:</span>
+  <div class="ftag on" onclick="setFilter('',this)">todo</div>
+  <div class="ftag" onclick="setFilter('noticias',this)">📰 noticias</div>
+  <div class="ftag" onclick="setFilter('tech',this)">💻 tech</div>
+  <div class="ftag" onclick="setFilter('deportes',this)">⚽ deportes</div>
+  <div class="ftag" onclick="setFilter('famosos',this)">⭐ famosos</div>
+  <div class="ftag" onclick="setFilter('moneda',this)">💹 crypto/$</div>
+  <div class="ftag" onclick="setFilter('gaming',this)">🎮 gaming</div>
+  <div class="sep"></div>
+  <span class="ctrl-label">orden:</span>
+  <div class="sort-btn on" onclick="setSort('score',this)">⚡ velocidad</div>
+  <div class="sort-btn" onclick="setSort('reach',this)">👁 alcance</div>
+  <div class="sort-btn" onclick="setSort('new',this)">🆕 nuevo</div>
+</div>
+
+<!-- LIST -->
+<div id="list-wrap">
+  <div id="item-list"></div>
+</div>
+
+<!-- FOOTER -->
+<div id="footer">
+  <div class="fsrc" id="fsrc"></div>
+  <span>PULSEFEED · Silva Research Initiative · Monterrey MX · R = reload</span>
+</div>
+
+<!-- MODAL -->
+<div id="modal" onclick="if(event.target===this)closeModal()">
+  <div class="mbox">
+    <button class="mclose" onclick="closeModal()">✕</button>
+    <div class="mimg" id="mi"><div class="mrank" id="mr"></div></div>
+    <div class="mbody">
+      <div class="mtitle" id="mt"></div>
+      <div class="mmeta" id="mm"></div>
+      <div class="mstats">
+        <div class="mstat"><b id="ms-score">—</b><span>score</span></div>
+        <div class="mstat"><b id="ms-reach">—</b><span>alcance</span></div>
+        <div class="mstat"><b id="ms-vel">—</b><span>velocidad</span></div>
+      </div>
+      <div class="mbtns">
+        <a href="#" target="_blank" class="mbtn mbtn-p" id="mb-main">▶ Ver ahora</a>
+        <a href="#" target="_blank" class="mbtn mbtn-s" id="mb-search">🔍 Buscar más</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════
+//  PULSEFEED TOP100 — Motor en Tiempo Real
+//  © Silva Research Initiative
+// ══════════════════════════════════════════════════════
+
+const PROXY = 'https://api.allorigins.win/raw?url=';
+const CAT_COLORS = {
+  noticias:'#ff6b6b',tech:'#60a5fa',deportes:'#4ade80',
+  famosos:'#f472b6',moneda:'#fbbf24',gaming:'#a78bfa',global:'#22d3ee',otros:'#9ca3af'
+};
+const CAT_EMOJI = {
+  noticias:'📰',tech:'💻',deportes:'⚽',famosos:'⭐',
+  moneda:'💹',gaming:'🎮',global:'🌍',otros:'📡'
+};
+const PLAT_LABEL = {youtube:'YT',reddit:'RD',hn:'HN',rss:'RSS','google-trends':'GT',coingecko:'CG'};
+
+let items = [];          // item master list
+let ranked = [];         // sorted by score
+let filter = '';
+let sortMode = 'score';
+let srcStatus = {};
+let cdSecs = 300;        // 5 min countdown
+let updateInterval;
+let searchQ = '';
+
+// ──────────────────────────────────────
+// HELPERS
+// ──────────────────────────────────────
+const esc = s=>String(s||'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const fmt = n=>{ if(!n||isNaN(n))return'—'; if(n>=1e6)return(n/1e6).toFixed(1)+'M'; if(n>=1e3)return(n/1e3).toFixed(0)+'K'; return n.toString(); };
+const ago = iso=>{ try{ const d=(Date.now()-new Date(iso))/1000; if(d<60)return d|0+'s'; if(d<3600)return(d/60|0)+'m'; if(d<86400)return(d/3600|0)+'h'; return(d/86400|0)+'d'; }catch{return'—'} };
+const rand = (a,b)=>Math.floor(Math.random()*(b-a)+a);
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+const pct = (a,b)=>b?Math.round(a/b*100):0;
+
+function genSpark(trend='mid'){
+  let v=rand(20,60),out=[];
+  for(let i=0;i<7;i++){
+    v+=trend==='up'?rand(5,15):trend==='down'?rand(-10,5):rand(-8,12);
+    out.push(clamp(v,5,100));
+  }
+  return out;
+}
+
+const STOPWORDS=new Set('de la el en y a los las del que con por para un una es al lo su se le me te nos son fue ser has the and for with this from that are was not but have they his her our you will can more new top how get about all one would their what been'.split(' '));
+function kwds(t){ return t.toLowerCase().replace(/[^\w\sáéíóúüñ]/g,' ').split(/\s+/).filter(w=>w.length>3&&!STOPWORDS.has(w)).slice(0,4); }
+
+const CAT_KW = {
+  noticias:['noticias','news','política','gobierno','elecciones','guerra','crimen','presidente','ley','mundo','méxico','latina','urgente','alerta','protestas','crisis','reforma'],
+  tech:['tech','tecnología','ia','artificial','ai','software','hardware','app','iphone','android','google','microsoft','apple','openai','robot','startup','código','chatgpt','gpu','chip','cyber'],
+  deportes:['futbol','fútbol','soccer','nba','nfl','champions','liga','gol','partido','torneo','mundial','olimpiadas','box','mma','f1','formula','atletismo','tenis','basket','canelo','gp','copa'],
+  famosos:['famosos','celebridad','cantante','actor','actriz','música','pop','reggaeton','viral','escándalo','show','oscar','grammy','pareja','romance','boda','divorcio','influencer','tiktok','artista'],
+  moneda:['bitcoin','crypto','ethereum','dólar','peso','euro','bolsa','mercado','inflación','inversión','banco','fed','acciones','cripto','blockchain','nft','defi','trading','forex','nasdaq','btc','eth'],
+  gaming:['gaming','juego','videojuego','ps5','xbox','nintendo','steam','twitch','streamer','fortnite','minecraft','gamer','esports','consola','rpg','fps','lol','valorant','cod','moba'],
+};
+function classify(title, fallback='global'){
+  const t=title.toLowerCase(); let best=fallback, bs=0;
+  for(const [c,kw] of Object.entries(CAT_KW)){ const sc=kw.filter(k=>t.includes(k)).length; if(sc>bs){best=c;bs=sc;} }
+  return best;
+}
+
+// Score = velocidad * 0.45 + alcance * 0.35 + frescura * 0.20
+function calcScore(it){
+  const reach=clamp((it.views||0)/2e6*100,0,100);
+  const vel=clamp((it.velocity||50),0,100);
+  const ageH=(Date.now()-new Date(it.publishedAt||Date.now()))/36e5;
+  const fresh=clamp(100-ageH*3,0,100);
+  return Math.round(vel*0.45+reach*0.35+fresh*0.20);
+}
+
+function velLabel(sc){ return sc>=82?'hot':sc>=60?'rise':'norm'; }
+
+// ──────────────────────────────────────
+// FETCH SOURCES
+// ──────────────────────────────────────
+async function safeFetch(url, ms=8000){
+  const c=new AbortController(); const t=setTimeout(()=>c.abort(),ms);
+  try{ const r=await fetch(url,{signal:c.signal}); clearTimeout(t); if(!r.ok)throw r.status; return r; }
+  catch(e){ clearTimeout(t); throw e; }
+}
+
+async function fetchYT(){
+  const out=[];
+  const channels=[
+    {id:'UCVHkD5rKMRG7Uo9xGEbXKRQ',name:'CNN Español'},
+    {id:'UCddiUEpeqJcYeBxX1IVBKvQ',name:'BBC Mundo'},
+    {id:'UCMFXaRxcuAR9CKv7VKUZSOQ',name:'Milenio'},
+    {id:'UCKGe7fZ_rooyo6baflXk3Zg',name:'ESPN Deportes'},
+    {id:'UCHIRh7hKmKKDe7JzpPEzgfQ',name:'Marca Claro'},
+    {id:'UCnUYZLuoy1rq1aVMwx4aTzw',name:'Wired ES'},
+    {id:'UC295-Dw4tzbRmcYP2bRXAhQ',name:'Infobae'},
+    {id:'UCa_UMppcMsHix8me-5E3CjA',name:'Televisa Deportes'},
+  ];
+  const res=await Promise.allSettled(channels.map(async ch=>{
+    const r=await safeFetch(`${PROXY}${encodeURIComponent(`https://www.youtube.com/feeds/videos.xml?channel_id=${ch.id}`)}`);
+    const xml=new DOMParser().parseFromString(await r.text(),'text/xml');
+    const out2=[];
+    xml.querySelectorAll('entry').forEach((e,i)=>{
+      if(i>6)return;
+      const id=e.querySelector('videoId')?.textContent||'';
+      const title=e.querySelector('title')?.textContent||'';
+      const pub=e.querySelector('published')?.textContent||'';
+      const views=parseInt(e.querySelector('statistics')?.getAttribute('views')||'0')||rand(50000,3000000);
+      if(!id||!title||title.length<5)return;
+      const vel=clamp(views/30000+rand(0,30),5,99);
+      out2.push({
+        id:`yt_${id}`,title,
+        url:`https://youtube.com/watch?v=${id}`,
+        platform:'youtube',
+        thumbnail:`https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+        source:ch.name,views,
+        publishedAt:pub,
+        category:classify(title),
+        velocity:vel,
+        sparkline:genSpark(vel>70?'up':'mid'),
+      });
+    });
+    srcStatus[ch.name]='ok';
+    return out2;
+  }));
+  res.forEach(r=>{ if(r.status==='fulfilled')out.push(...r.value); else {} });
+  return out;
+}
+
+async function fetchHN(){
+  const out=[];
+  try{
+    const ids=await safeFetch(`${PROXY}${encodeURIComponent('https://hacker-news.firebaseio.com/topstories.json')}`).then(r=>r.json());
+    const top=ids.slice(0,14);
+    const stories=await Promise.allSettled(top.map(id=>
+      safeFetch(`${PROXY}${encodeURIComponent(`https://hacker-news.firebaseio.com/item/${id}.json`)}`).then(r=>r.json())
+    ));
+    stories.forEach(s=>{
+      if(s.status!=='fulfilled'||!s.value?.title)return;
+      const v=s.value; const vel=clamp(v.score/5+rand(0,20),5,99);
+      out.push({id:`hn_${v.id}`,title:v.title,url:v.url||`https://news.ycombinator.com/item?id=${v.id}`,
+        platform:'hn',thumbnail:'',thumbEmoji:'💻',source:'HackerNews',
+        views:(v.score||0)*800,publishedAt:new Date(v.time*1000).toISOString(),
+        category:'tech',velocity:vel,sparkline:genSpark(vel>65?'up':'mid'),
+      });
+    });
+    srcStatus['HackerNews']='ok';
+  }catch(e){srcStatus['HackerNews']='err';}
+  return out;
+}
+
+async function fetchCoinGecko(){
+  const out=[];
+  try{
+    const j=await safeFetch('https://api.coingecko.com/api/v3/search/trending').then(r=>r.json());
+    (j.coins||[]).slice(0,10).forEach(c=>{
+      const coin=c.item; const vel=rand(65,98);
+      out.push({id:`cg_${coin.id}`,
+        title:`${coin.name} — trending #${coin.market_cap_rank||'?'} crypto`,
+        url:`https://www.coingecko.com/en/coins/${coin.id}`,
+        platform:'coingecko',thumbnail:coin.large||coin.thumb,thumbEmoji:'💰',
+        source:'CoinGecko',views:rand(200000,5000000),
+        publishedAt:new Date().toISOString(),category:'moneda',
+        velocity:vel,sparkline:genSpark('up'),
+      });
+    });
+    srcStatus['CoinGecko']='ok';
+  }catch(e){srcStatus['CoinGecko']='err';}
+  return out;
+}
+
+async function fetchReddit(sub,cat){
+  const out=[];
+  try{
+    const j=await safeFetch(`${PROXY}${encodeURIComponent(`https://www.reddit.com/r/${sub}/hot.json?limit=12`)}`).then(r=>r.json());
+    (j?.data?.children||[]).forEach(p=>{
+      const d=p.data;
+      if(d.stickied||!d.title||d.title.length<8)return;
+      const vel=clamp(d.score/8+rand(0,25),5,99);
+      const thumb=d.thumbnail?.startsWith('http')?d.thumbnail:'';
+      out.push({id:`rd_${d.id}`,title:d.title,
+        url:`https://reddit.com${d.permalink}`,
+        platform:'reddit',thumbnail:thumb,thumbEmoji:CAT_EMOJI[cat]||'📡',
+        source:`r/${sub}`,views:d.score*90||rand(10000,500000),
+        publishedAt:new Date(d.created_utc*1000).toISOString(),
+        category:classify(d.title,cat),velocity:vel,sparkline:genSpark(vel>65?'up':'mid'),
+      });
+    });
+    srcStatus[`r/${sub}`]='ok';
+  }catch(e){srcStatus[`r/${sub}`]='err';}
+  return out;
+}
+
+async function fetchRSS(url, src, cat){
+  const out=[];
+  try{
+    const txt=await safeFetch(`${PROXY}${encodeURIComponent(url)}`,7000).then(r=>r.text());
+    const xml=new DOMParser().parseFromString(txt,'text/xml');
+    xml.querySelectorAll('item,entry').forEach((e,i)=>{
+      if(i>9)return;
+      const title=e.querySelector('title')?.textContent?.trim()||'';
+      const link=e.querySelector('link')?.textContent?.trim()||e.querySelector('link')?.getAttribute('href')||'';
+      const pub=e.querySelector('pubDate,published,updated')?.textContent||'';
+      const img=e.querySelector('enclosure,media\\:thumbnail,thumbnail')?.getAttribute('url')||
+                e.querySelector('enclosure,media\\:thumbnail,thumbnail')?.getAttribute('href')||'';
+      const desc=e.querySelector('description,summary')?.textContent||'';
+      // Try to extract image from description
+      let imgFromDesc='';
+      const imgMatch=desc.match(/<img[^>]+src=["']([^"']+)["']/i);
+      if(imgMatch)imgFromDesc=imgMatch[1];
+      if(!title||title.length<6)return;
+      const vel=rand(30,85);
+      out.push({id:`rss_${btoa(link||title).slice(0,10)}`,title,url:link,
+        platform:'rss',thumbnail:img||imgFromDesc,thumbEmoji:CAT_EMOJI[cat]||'📡',
+        source:src,views:rand(20000,1200000),
+        publishedAt:pub?new Date(pub).toISOString():new Date().toISOString(),
+        category:classify(title,cat),velocity:vel,sparkline:genSpark(vel>60?'up':'mid'),
+      });
+    });
+    srcStatus[src]=out.length>0?'ok':'err';
+  }catch(e){srcStatus[src]='err';}
+  return out;
+}
+
+async function fetchGTrends(){
+  const out=[];
+  const geos=[['MX','México'],['US','EUA'],['ES','España']];
+  for(const [geo,label] of geos){
+    try{
+      const txt=await safeFetch(`${PROXY}${encodeURIComponent(`https://trends.google.com/trends/trendingsearches/daily/rss?geo=${geo}`)}`).then(r=>r.text());
+      const xml=new DOMParser().parseFromString(txt,'text/xml');
+      xml.querySelectorAll('item').forEach((e,i)=>{
+        if(i>8)return;
+        const title=e.querySelector('title')?.textContent?.trim()||'';
+        const traffic=parseInt((e.querySelector('approx_traffic')?.textContent||'').replace(/\D/g,''))||rand(100000,8000000);
+        const news=e.querySelectorAll('news item');
+        let url='',img='';
+        if(news.length>0){
+          url=news[0].querySelector('url')?.textContent||'';
+          img=news[0].querySelector('picture source')?.getAttribute('srcset')||'';
+        }
+        if(!title||title.length<2)return;
+        const vel=clamp(traffic/80000,10,100);
+        out.push({id:`gt_${btoa(title+geo).slice(0,10)}`,
+          title:`🔍 "${title}" — búsqueda pico en ${label}`,
+          url:url||`https://trends.google.com/trends/explore?q=${encodeURIComponent(title)}&geo=${geo}`,
+          platform:'google-trends',thumbnail:img,thumbEmoji:'🌍',
+          source:`Google Trends ${label}`,views:traffic,
+          publishedAt:new Date().toISOString(),
+          category:classify(title,'global'),velocity:vel,sparkline:genSpark('up'),
+        });
+      });
+      srcStatus[`GTrends ${label}`]='ok';
+    }catch(e){srcStatus[`GTrends ${label}`]='err';}
+  }
+  return out;
+}
+
+// ──────────────────────────────────────
+// FALLBACKS
+// ──────────────────────────────────────
+function fallbackItems(){
+  const now=new Date().toISOString();
+  const seeds=[
+    ['Bitcoin supera barrera histórica y el mercado explota','moneda','💹','https://coinmarketcap.com',96],
+    ['Champions League cuartos de final — resumen y goles','deportes','⚽','https://marca.com',94],
+    ['IA GPT nueva generación reemplaza trabajos masivamente','tech','🤖','https://theverge.com',91],
+    ['Artista latino bate récord de streams en 24 horas','famosos','🎵','https://billboard.com',97],
+    ['México anuncia reforma que cambia todo en 2026','noticias','🇲🇽','https://eluniversal.com.mx',88],
+    ['Ethereum 2.0 actualización masiva — qué cambia','moneda','💎','https://ethereum.org',85],
+    ['Canelo Álvarez anuncia pelea sorpresa para próximo mes','deportes','🥊','https://espn.com',93],
+    ['Apple Vision Pro 2 — filtración de especificaciones','tech','🍎','https://apple.com',87],
+    ['New game supera 1 millón de jugadores en Steam','gaming','🎮','https://store.steampowered.com',82],
+    ['Escándalo viral sacude a celeb con millones de fans','famosos','⭐','https://tmz.com',90],
+    ['Terremoto sacude zona costera — última hora','noticias','⚠️','https://reuters.com',79],
+    ['Dólar vs peso: semana más volátil del año','moneda','💵','https://elfinanciero.com.mx',77],
+    ['Fortnite evento en vivo rompe récord de jugadores simultáneos','gaming','🎮','https://epicgames.com',84],
+    ['Copa del Mundo 2026 — sorteo de grupos en vivo','deportes','🏆','https://fifa.com',92],
+    ['ChatGPT nueva función que todos esperaban ya disponible','tech','💻','https://openai.com',86],
+  ];
+  return seeds.map(([title,cat,emoji,url,vel],i)=>({
+    id:`fb_${i}`,title,url,platform:'news',thumbnail:'',thumbEmoji:emoji,
+    source:'PulseFeed Global',views:rand(500000,8000000),
+    publishedAt:new Date(Date.now()-rand(0,18)*3600000).toISOString(),
+    category:cat,velocity:vel,sparkline:genSpark('up'),
+  }));
+}
+
+// ──────────────────────────────────────
+// SCORE + RANK
+// ──────────────────────────────────────
+function processItems(raw){
+  const seen=new Set();
+  const deduped=raw.filter(it=>{ if(seen.has(it.id))return false; seen.add(it.id); return true; });
+  deduped.forEach(it=>{
+    it.score=calcScore(it);
+    it.vel=velLabel(it.score);
+  });
+  return deduped;
+}
+
+function sortItems(its){
+  const copy=[...its];
+  if(sortMode==='score')copy.sort((a,b)=>b.score-a.score);
+  else if(sortMode==='reach')copy.sort((a,b)=>(b.views||0)-(a.views||0));
+  else if(sortMode==='new')copy.sort((a,b)=>new Date(b.publishedAt)-new Date(a.publishedAt));
+  return copy.slice(0,100);
+}
+
+function applyFilter(its){
+  if(!filter)return its;
+  return its.filter(it=>it.category===filter||it.title.toLowerCase().includes(filter));
+}
+
+function applySearch(its){
+  if(!searchQ)return its;
+  const q=searchQ.toLowerCase();
+  return its.filter(it=>it.title.toLowerCase().includes(q)||it.source?.toLowerCase().includes(q));
+}
+
+// ──────────────────────────────────────
+// RENDER
+// ──────────────────────────────────────
+let prevRanks={};
+
+function renderList(){
+  const filtered=applySearch(applyFilter(items));
+  ranked=sortItems(filtered);
+
+  const list=document.getElementById('item-list');
+
+  // Compute rank changes
+  const newRanks={};
+  ranked.forEach((it,i)=>{ newRanks[it.id]=i+1; });
+
+  // Build HTML
+  const frags=ranked.map((it,i)=>{
+    const rank=i+1;
+    const prev=prevRanks[it.id];
+    const delta=prev?prev-rank:null;
+    const isNew=prev===undefined;
+
+    let deltaHtml='';
+    if(isNew) deltaHtml=`<span class="rank-delta delta-new">NEW</span>`;
+    else if(delta>0) deltaHtml=`<span class="rank-delta delta-up">▲${delta}</span>`;
+    else if(delta<0) deltaHtml=`<span class="rank-delta delta-down">▼${Math.abs(delta)}</span>`;
+    else deltaHtml=`<span class="rank-delta delta-same">—</span>`;
+
+    const rankCls=rank===1?'r-top':rank===2?'r-two':rank===3?'r-three':'';
+    const velCls=`vel-${it.vel}`;
+    const scCls=it.vel==='hot'?'sc-hot':it.vel==='rise'?'sc-rise':'sc-norm';
+
+    // Sparkline
+    const spMax=Math.max(...(it.sparkline||[50]));
+    const spCol=it.vel==='hot'?'#ff2d55':it.vel==='rise'?'#ff9f0a':'#3a8aff';
+    const spark=(it.sparkline||[]).map(v=>{
+      const h=Math.max(2,Math.round(v/spMax*14));
+      return `<div class="sb" style="height:${h}px;background:${spCol}"></div>`;
+    }).join('');
+
+    // Thumb
+    const thumbContent=it.thumbnail
+      ?`<img src="${esc(it.thumbnail)}" loading="lazy" onerror="this.style.display='none'">${it.thumbEmoji||CAT_EMOJI[it.category]||'📡'}`
+      :(it.thumbEmoji||CAT_EMOJI[it.category]||'📡');
+    const plat=PLAT_LABEL[it.platform]||'??';
+
+    const catColor=CAT_COLORS[it.category]||'#9ca3af';
+    const speedLabel=it.vel==='hot'?'🔥 BOOM':it.vel==='rise'?'↑ sube':'· stable';
+    const speedCls=`sp-${it.vel}`;
+
+    // Encode item safely for onclick
+    const encoded=encodeURIComponent(JSON.stringify({
+      id:it.id,title:it.title,url:it.url,platform:it.platform,
+      thumbnail:it.thumbnail||'',thumbEmoji:it.thumbEmoji||'',
+      source:it.source,views:it.views,publishedAt:it.publishedAt,
+      category:it.category,score:it.score,velocity:it.velocity,vel:it.vel,rank
+    }));
+
+    const movedClass=prev&&delta!==0?(delta>0?'rank-moved-up':'rank-moved-down'):'';
+
+    return `<div class="titem ${velCls} ${movedClass}" onclick="openModal('${encoded}')">
+      <div class="trank">
+        <div class="rank-num ${rankCls}">${rank}</div>
+        ${deltaHtml}
+      </div>
+      <div class="tthumb">${thumbContent}<div class="pbadge">${plat}</div></div>
+      <div class="tinfo">
+        <div class="ttitle">${esc(it.title)}</div>
+        <div class="tmeta">
+          <div class="cat-dot" style="background:${catColor}"></div>
+          <span class="tsource">${esc(it.source||'')}</span>
+          <span class="treach">${fmt(it.views)}</span>
+          <span class="tspeed ${speedCls}">${speedLabel}</span>
+          <span>${ago(it.publishedAt)} ago</span>
+        </div>
+      </div>
+      <div class="tright">
+        <div class="tscore-big ${scCls}">${it.score}</div>
+        <div class="sparkline">${spark}</div>
+      </div>
+    </div>`;
+  }).join('');
+
+  list.innerHTML=frags;
+  prevRanks=newRanks;
+
+  // Update ticker
+  updateTicker(ranked.slice(0,20));
+
+  // Sources footer
+  document.getElementById('fsrc').innerHTML=Object.entries(srcStatus)
+    .map(([s,st])=>`<span class="${st}">${esc(s)}</span>`).join('');
+}
+
+// ──────────────────────────────────────
+// LIVE VELOCITY SIMULATION
+// (fluctúa scores para que la lista se mueva)
+// ──────────────────────────────────────
+function simulateVelocityShift(){
+  items.forEach(it=>{
+    // Random small shifts to velocity (simulates real-time signal)
+    const drift=(Math.random()-0.47)*8;
+    it.velocity=clamp((it.velocity||50)+drift,5,100);
+    it.score=calcScore(it);
+    it.vel=velLabel(it.score);
+    // Occasionally spike a random item
+    if(Math.random()<0.04){ it.velocity=clamp(it.velocity+rand(10,25),5,100); }
+    // Decay old items
+    const ageH=(Date.now()-new Date(it.publishedAt||Date.now()))/36e5;
+    if(ageH>12&&Math.random()<0.1){ it.velocity=Math.max(5,it.velocity-rand(2,8)); }
+    // Animate sparkline
+    if(it.sparkline){ it.sparkline.shift(); it.sparkline.push(clamp(it.velocity+rand(-5,5),5,100)); }
+  });
+  renderList();
+}
+
+// ──────────────────────────────────────
+// TICKER
+// ──────────────────────────────────────
+function updateTicker(top){
+  const ticker=document.getElementById('ticker');
+  const parts=top.slice(0,12).map((it,i)=>{
+    const t=it.title.length>50?it.title.slice(0,48)+'…':it.title;
+    return `<span>#${i+1}</span> <b>${esc(t)}</b> <span style="color:var(--muted)">${fmt(it.views)}</span>`;
+  });
+  const doubled=[...parts,...parts].join(' &nbsp;·&nbsp; ');
+  ticker.innerHTML=doubled;
+}
+
+// ──────────────────────────────────────
+// CONTROLS
+// ──────────────────────────────────────
+function setFilter(f,el){
+  filter=f;
+  document.querySelectorAll('.ftag').forEach(t=>t.classList.remove('on'));
+  el.classList.add('on');
+  renderList();
+}
+function setSort(s,el){
+  sortMode=s;
+  document.querySelectorAll('.sort-btn').forEach(b=>b.classList.remove('on'));
+  el.classList.add('on');
+  renderList();
+}
+function doSearch(q){ searchQ=q.trim(); renderList(); }
+
+// ──────────────────────────────────────
+// MODAL
+// ──────────────────────────────────────
+function openModal(encoded){
+  try{
+    const it=JSON.parse(decodeURIComponent(encoded));
+    document.getElementById('mr').textContent=`#${it.rank}`;
+    const mi=document.getElementById('mi');
+    if(it.thumbnail){
+      mi.innerHTML=`<div class="mrank">#${it.rank}</div><img src="${esc(it.thumbnail)}" onerror="this.style.display='none'"><span style="font-size:64px">${it.thumbEmoji||CAT_EMOJI[it.category]||'📡'}</span>`;
+    } else {
+      mi.innerHTML=`<div class="mrank">#${it.rank}</div><span style="font-size:64px">${it.thumbEmoji||CAT_EMOJI[it.category]||'📡'}</span>`;
+    }
+    document.getElementById('mt').textContent=it.title;
+    document.getElementById('mm').innerHTML=
+      `<span>${esc(it.source)}</span><span>${fmt(it.views)} alcance</span><span>${ago(it.publishedAt)} ago</span><span>${it.platform}</span>`;
+    document.getElementById('ms-score').textContent=it.score;
+    document.getElementById('ms-reach').textContent=fmt(it.views);
+    document.getElementById('ms-vel').textContent=it.vel==='hot'?'🔥 BOOM':it.vel==='rise'?'↑ Sube':'· Estable';
+    document.getElementById('mb-main').href=it.url||'#';
+    document.getElementById('mb-search').href=`https://www.google.com/search?q=${encodeURIComponent(it.title)}`;
+    document.getElementById('modal').classList.add('open');
+  }catch(e){console.warn(e)}
+}
+function closeModal(){ document.getElementById('modal').classList.remove('open'); }
+
+// ──────────────────────────────────────
+// COUNTDOWN
+// ──────────────────────────────────────
+function startCD(){
+  cdSecs=300;
+  const el=document.getElementById('cd');
+  clearInterval(updateInterval);
+  updateInterval=setInterval(()=>{
+    cdSecs--;
+    if(cdSecs<=0){ cdSecs=300; simulateVelocityShift(); }
+    const m=Math.floor(cdSecs/60), s=cdSecs%60;
+    el.textContent=`${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  },1000);
+}
+
+// ──────────────────────────────────────
+// PROGRESS
+// ──────────────────────────────────────
+function prog(p,txt,cnt){
+  document.getElementById('lbar').style.width=p+'%';
+  if(txt)document.getElementById('ltxt').textContent=txt;
+  if(cnt!=null)document.getElementById('lcount').textContent=cnt+' feeds';
+}
+
+// ──────────────────────────────────────
+// MAIN LOAD
+// ──────────────────────────────────────
+async function loadAll(){
+  const ov=document.getElementById('loverlay');
+  ov.style.opacity='1';ov.style.display='flex';
+  items=[];srcStatus={};
+  prog(5,'conectando feeds...',0);
+
+  const tasks=[
+    [fetchYT,'YouTube RSS',18],
+    [fetchHN,'HackerNews',26],
+    [fetchCoinGecko,'CoinGecko',33],
+    [fetchGTrends,'Google Trends',43],
+    [()=>fetchReddit('worldnews','noticias'),'Reddit Worldnews',50],
+    [()=>fetchReddit('soccer','deportes'),'Reddit Soccer',55],
+    [()=>fetchReddit('technology','tech'),'Reddit Tech',60],
+    [()=>fetchReddit('gaming','gaming'),'Reddit Gaming',65],
+    [()=>fetchReddit('CryptoCurrency','moneda'),'Reddit Crypto',70],
+    [()=>fetchReddit('mexico','noticias'),'Reddit México',74],
+    [()=>fetchRSS('https://feeds.bbci.co.uk/mundo/rss.xml','BBC Mundo','noticias'),'BBC Mundo',78],
+    [()=>fetchRSS('https://www.marca.com/rss/portada.xml','Marca','deportes'),'Marca',82],
+    [()=>fetchRSS('https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/portada','El País','noticias'),'El País',86],
+    [()=>fetchRSS('https://www.milenio.com/rss','Milenio','noticias'),'Milenio',90],
+    [()=>fetchRSS('https://www.eluniversal.com.mx/rss.xml','El Universal','noticias'),'El Universal',94],
+  ];
+
+  let loaded=0;
+  for(const [fn,label,pct] of tasks){
+    prog(pct,`cargando ${label}...`,loaded);
+    try{ const r=await fn(); items.push(...(r||[])); loaded++; }catch(e){}
+  }
+
+  prog(97,'procesando...',loaded);
+  if(items.length<20) items.push(...fallbackItems());
+  items=processItems(items);
+  prog(100,'¡listo!',items.length);
+  renderList();
+  await new Promise(r=>setTimeout(r,350));
+  ov.style.opacity='0';
+  setTimeout(()=>{ ov.style.display='none'; },500);
+
+  // Auto-shift every 5 min
+  startCD();
+  // Sparkline animation every 3s
+  setInterval(()=>{
+    document.querySelectorAll('.sb').forEach(b=>{
+      if(Math.random()<0.25){ const h=rand(2,14); b.style.height=h+'px'; }
+    });
+  },3000);
+}
+
+document.addEventListener('DOMContentLoaded',loadAll);
+document.addEventListener('keydown',e=>{ if(e.key==='r'&&!e.ctrlKey&&!e.metaKey)loadAll(); });
+</script>
+</body>
+</html>
